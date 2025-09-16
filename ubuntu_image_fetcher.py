@@ -117,9 +117,16 @@ class UbuntuImageFetcher:
         except Exception as e:
             return f"✗ An error occurred: {e}"
 
+VERSION = "1.0.0"
+
 def main():
+    """
+    Main function to run the Ubuntu Image Fetcher.
+    Handles user input, downloads images, and manages the application flow.
+    """
     print("=" * 60)
     print("Welcome to the Ubuntu Image Fetcher".center(60))
+    print(f"Version {VERSION}".center(60))
     print("A tool for mindfully collecting images from the web".center(60))
     print("=" * 60)
     print("\nEnter one or more image URLs, one per line.")
