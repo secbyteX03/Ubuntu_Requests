@@ -10,7 +10,12 @@ A Python utility for mindfully downloading and organizing images from the web, b
 
 - **Multiple URL Support**: Download multiple images in one go
 - **Duplicate Detection**: Avoids downloading the same image twice using MD5 hashing
-- **Safe Downloads**: Verifies content type and implements size limits
+- **Security First**:
+  - Validates file types using magic numbers
+  - Scans for malicious content in SVG files
+  - Enforces size limits (50MB max)
+  - Uses temporary files during validation
+- **Wide Format Support**: JPEG, PNG, GIF, BMP, WebP, TIFF, SVG, ICO
 - **Organized Storage**: Automatically saves images to a dedicated directory
 - **User-Friendly**: Clear command-line interface with helpful feedback
 - **Error Handling**: Gracefully handles network issues and invalid URLs
@@ -28,9 +33,17 @@ A Python utility for mindfully downloading and organizing images from the web, b
    cd Ubuntu_Requests
    ```
 
-2. Install the required package:
+2. Install the required packages:
    ```bash
-   pip install requests
+   # Install core dependencies
+   pip install -r requirements.txt
+   
+   # On Windows, you might need to install the magic binary:
+   # pip install python-magic-bin
+   
+   # On Linux/macOS, you might need:
+   # sudo apt-get install libmagic1  # Debian/Ubuntu
+   # brew install libmagic           # macOS with Homebrew
    ```
 
 ## 🛠 Usage
@@ -48,7 +61,7 @@ python ubuntu_image_fetcher.py
 Example:
 ```
 Enter URLs (press Enter twice to start downloading):
-→ https://example.com/image1.jpg
+→ https://www.iana.org/_img/2025.01/iana-logo-header.svg
 → https://www.python.org/static/community_logos/python-logo-master-v3-TM.png
 
 [Press Enter twice to start downloading]
