@@ -1,9 +1,12 @@
 import os
 import hashlib
+import imghdr
+import magic
 import requests
 import mimetypes
 from urllib.parse import urlparse
 from pathlib import Path
+from typing import Tuple, Optional
 
 class UbuntuImageFetcher:
     def __init__(self):
@@ -38,9 +41,60 @@ class UbuntuImageFetcher:
         content_type = response.headers.get('content-type', '').lower()
         return content_type.split(';')[0]  # Remove charset if present
 
-    def _is_image_type(self, content_type):
-        """Check if the content type is an image."""
-        return content_type.startswith('image/')
+    def _is_image_type(self, content_type: str) -> bool:
+        """Check if the content type is a valid image type."""
+        valid_image_types = {
+            'image/jpeg', 'image/png', 'image/gif',
+            'image/bmp', 'image/webp', 'image/tiff',
+            'image/svg+xml', 'image/x-icon'
+        }
+        return content_type.lower() in valid_image_types
+    
+    def _validate_image_file(self, filepath: Path) -> Tuple[bool, str]:
+        """
+        Validate that the downloaded file is actually an image and safe.
+        
+        Args:
+            filepath: Path to the downloaded file
+            
+        Returns:
+            Tuple of (is_valid, message)
+        """
+        try:
+            # Check file size (max 50MB)
+            max_size = 50 * 1024 * 1024  # 50MB
+            file_size = filepath.stat().st_size
+            if file_size > max_size:
+                return False, f"File too large ({file_size/1024/1024:.2f}MB > 50MB)"
+                
+            # Check file type using magic numbers
+            mime = magic.Magic(mime=True)
+            detected_type = mime.from_file(str(filepath))
+            
+            if not self._is_image_type(detected_type):
+                return False, f"Invalid image type: {detected_type}"
+                
+            # Additional validation using imghdr
+            image_type = imghdr.what(filepath)
+            if not image_type:
+                return False, "File is not a valid image"
+                
+            # Check for common image file extensions
+            valid_extensions = {'jpeg', 'jpg', 'png', 'gif', 'bmp', 'webp', 'tiff', 'svg', 'ico'}
+            if image_type.lower() not in valid_extensions:
+                return False, f"Unsupported image format: {image_type}"
+                
+            # Basic check for embedded scripts in SVG files
+            if image_type.lower() == 'svg':
+                with open(filepath, 'r', encoding='utf-8', errors='ignore') as f:
+                    content = f.read().lower()
+                    if '<script' in content or 'javascript:' in content:
+                        return False, "SVG contains potentially malicious scripts"
+            
+            return True, ""
+            
+        except Exception as e:
+            return False, f"Security validation failed: {str(e)}"
 
     def _generate_filename(self, url, content_type):
         """Generate a filename from URL or use a default name with proper extension."""
@@ -92,18 +146,13 @@ class UbuntuImageFetcher:
                 filepath = self.download_dir / filename
                 counter += 1
             
-            # Save the image
-            with open(filepath, 'wb') as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    if chunk:  # filter out keep-alive chunks
-                        f.write(chunk)
-            
-            # Verify the downloaded file is actually an image
+            # Save the image to a temporary file first
+            temp_file = filepath.with_suffix('.tmp')
             try:
-                file_hash = self._calculate_file_hash(filepath)
-                if file_hash in self.downloaded_hashes:
-                    os.remove(filepath)
-                    return "✗ This image has already been downloaded previously (duplicate detected)"
+                with open(temp_file, 'wb') as f:
+                    for chunk in response.iter_content(chunk_size=8192):
+                        if chunk:  # filter out keep-alive chunks
+                            f.write(chunk)
                 
                 self.downloaded_hashes.add(file_hash)
                 return f"✓ Successfully fetched: {filename}\n  Saved to: {filepath}"
